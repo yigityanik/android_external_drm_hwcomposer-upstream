@@ -278,13 +278,37 @@ std::tuple<size_t, size_t> GenericCompositionPlanner::GetExtraClientRange(
     // Use a sliding window to determine the client range that results in the
     // fewest GPU pixops.
     uint32_t gpu_pixops = UINT32_MAX;
+    size_t prev_start = SIZE_MAX;
     for (size_t i = 0; i < steps; i++) {
       const uint32_t po = CalcPixOps(layers, start + i, client_size);
       if (po < gpu_pixops) {
         gpu_pixops = po;
         client_start = start + i;
       }
+      if (client_size == prev_client_layers_.size() &&
+          std::equal(prev_client_layers_.begin(), prev_client_layers_.end(),
+                     layers.begin() + static_cast<long>(start + i))) {
+        prev_start = start + i;
+      }
     }
+
+    if (prev_start != SIZE_MAX && prev_start != client_start &&
+        Properties::ActivityAwareClient()) {
+      uint32_t largest = 0;
+      for (const auto* l : layers) {
+        largest = std::max(largest, l->GetPixOps());
+      }
+      if (CalcPixOps(layers, prev_start, client_size) <=
+          gpu_pixops + largest / 2) {
+        client_start = prev_start;
+      }
+    }
+
+    prev_client_layers_.assign(
+        layers.begin() + static_cast<long>(client_start),
+        layers.begin() + static_cast<long>(client_start + client_size));
+  } else {
+    prev_client_layers_.clear();
   }
 
   return std::make_tuple(client_start, client_size);

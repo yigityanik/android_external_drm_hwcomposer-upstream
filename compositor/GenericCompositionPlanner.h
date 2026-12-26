@@ -36,7 +36,7 @@ class GenericCompositionPlanner : public CompositionPlanner {
   ValidationResult ValidateDisplay(const ICompositorDisplay* display) override;
 
  private:
-  static std::tuple<size_t, size_t> GetClientLayers(
+  std::tuple<size_t, size_t> GetClientLayers(
       const ICompositorDisplay* display,
       const std::vector<const HwcLayer*>& layers, bool use_cursor_plane);
   static bool IsClientLayer(const ICompositorDisplay* display,
@@ -48,10 +48,12 @@ class GenericCompositionPlanner : public CompositionPlanner {
   static bool HardwareSupportsLayerType(CompositionType comp_type);
   static uint32_t CalcPixOps(const std::vector<const HwcLayer*>& layers,
                              size_t first_z, size_t size);
-  static std::tuple<size_t, size_t> GetExtraClientRange(
+  std::tuple<size_t, size_t> GetExtraClientRange(
       const ICompositorDisplay* display,
       const std::vector<const HwcLayer*>& layers, size_t client_start,
       size_t client_size, bool use_cursor_plane);
+
+  std::vector<const HwcLayer*> prev_client_layers_;
 };
 
 }  // namespace android::drm_hwcomposer
