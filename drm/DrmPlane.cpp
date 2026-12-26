@@ -344,6 +344,11 @@ static uint64_t ToDrmRotation(LayerTransform transform) {
   return rotation;
 }
 
+bool DrmPlane::SupportsTransform(LayerTransform transform) const {
+  const uint64_t drm_rotation = ToDrmRotation(transform);
+  return (drm_rotation & transform_enum_mask_) == drm_rotation;
+}
+
 bool DrmPlane::IsValidForLayer(const LayerData *layer) {
   if (layer == nullptr || !layer->bi) {
     ALOGE("%s: Invalid parameters", __func__);

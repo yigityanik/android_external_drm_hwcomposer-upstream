@@ -1629,6 +1629,18 @@ bool HwcDisplay::ForcedScalingWithGpu() const {
   return hwc_->GetResMan().ForcedScalingWithGpu();
 }
 
+bool HwcDisplay::CanScanoutTransform(LayerTransform transform) const {
+  if (IsInHeadlessMode() || !pipeline_) {
+    return true;
+  }
+  for (const auto &plane : pipeline_->GetUsablePlanes().first) {
+    if (plane->Get()->SupportsTransform(transform)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 bool HwcDisplay::IsWritebackSupported() const {
   return !IsInHeadlessMode() && !is_virtual_ &&
          pipeline_->FindWritebackConnectorForPipeline() != nullptr;

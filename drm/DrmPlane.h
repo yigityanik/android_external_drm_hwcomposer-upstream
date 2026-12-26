@@ -71,6 +71,7 @@ class DrmPlane : public PipelineBindable<DrmPlane> {
 
   virtual bool IsCrtcSupported(const DrmCrtc &crtc) const;
   virtual bool IsValidForLayer(const LayerData *layer);
+  bool SupportsTransform(LayerTransform transform) const;
 
   auto GetType() const {
     return type_;
