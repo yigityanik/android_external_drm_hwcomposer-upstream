@@ -164,6 +164,10 @@ auto Properties::ScaleWithGpu() -> bool {
   return (property_get_bool("vendor.hwc.drm.scale_with_gpu", 0) != 0);
 }
 
+auto Properties::ActivityAwareClient() -> bool {
+  return (property_get_bool("vendor.hwc.drm.activity_aware_client", 1) != 0);
+}
+
 auto Properties::EnableVirtualDisplay() -> bool {
   return (property_get_bool("vendor.hwc.drm.enable_virtual_display", 0) != 0);
 }

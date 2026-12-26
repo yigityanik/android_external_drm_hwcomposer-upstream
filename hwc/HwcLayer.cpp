@@ -32,9 +32,11 @@ HwcLayer::HwcLayer(ICompositorDisplay* parent_display)
 }
 
 void HwcLayer::SetLayerProperties(const LayerProperties& layer_properties) {
+  bool changed = false;
   if (layer_properties.buffer) {
     if (layer_data_.fb != layer_properties.buffer->fb) {
       layer_data_.frame_time_history.AddFrameTime();
+      changed = true;
     }
 
     has_buffer_set_ = true;
@@ -61,18 +63,28 @@ void HwcLayer::SetLayerProperties(const LayerProperties& layer_properties) {
     sf_type_ = layer_properties.composition_type.value();
   }
   if (layer_properties.display_frame) {
+    changed |= layer_data_.pi.display_frame !=
+               layer_properties.display_frame.value();
     layer_data_.pi.display_frame = layer_properties.display_frame.value();
   }
   if (layer_properties.alpha) {
+    changed |= layer_data_.pi.alpha != layer_properties.alpha.value();
     layer_data_.pi.alpha = layer_properties.alpha.value();
   }
   if (layer_properties.source_crop) {
+    changed |= layer_data_.pi.source_crop !=
+               layer_properties.source_crop.value();
     layer_data_.pi.source_crop = layer_properties.source_crop.value();
   }
   if (layer_properties.transform) {
+    const auto& t = layer_properties.transform.value();
+    const auto& o = layer_data_.pi.transform;
+    changed |= t.hflip != o.hflip || t.vflip != o.vflip ||
+               t.rotate90 != o.rotate90;
     layer_data_.pi.transform = layer_properties.transform.value();
   }
   if (layer_properties.z_order) {
+    changed |= z_order_ != layer_properties.z_order.value();
     z_order_ = layer_properties.z_order.value();
   }
   if (layer_properties.damage) {
@@ -80,6 +92,10 @@ void HwcLayer::SetLayerProperties(const LayerProperties& layer_properties) {
   }
   if (layer_properties.brightness) {
     brightness_ = layer_properties.brightness;
+  }
+
+  if (changed) {
+    last_change_ = std::chrono::steady_clock::now();
   }
 
   if (has_buffer_set_) {

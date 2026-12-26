@@ -16,6 +16,7 @@
 
 #pragma once
 
+#include <chrono>
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -114,6 +115,10 @@ class HwcLayer {
   // client-composited.
   uint32_t GetPixOps() const;
 
+  bool ChangedWithin(std::chrono::milliseconds window) const {
+    return std::chrono::steady_clock::now() - last_change_ < window;
+  }
+
  private:
   void PopulateLayerData();
 
@@ -148,6 +153,8 @@ class HwcLayer {
   std::shared_ptr<FrontendLayerBase> frontend_private_data_;
 
   bool has_buffer_set_ = false;
+
+  std::chrono::steady_clock::time_point last_change_{};
 
  public:
   void InvalidateBuffer();

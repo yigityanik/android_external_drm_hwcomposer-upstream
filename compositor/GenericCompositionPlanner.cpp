@@ -17,6 +17,7 @@
 #include "GenericCompositionPlanner.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <tuple>
@@ -31,6 +32,7 @@
 #include "drm/DrmPlane.h"
 #include "hwc/HwcLayer.h"
 #include "utils/log.h"
+#include "utils/properties.h"
 
 namespace android::drm_hwcomposer {
 
@@ -187,9 +189,15 @@ uint32_t GenericCompositionPlanner::CalcPixOps(
   uint32_t pixops = 0;
   ALOGE_IF(first_z + size > layers.size(),
            "CalcPixOps provided range outside of layers");
+  static const bool activity_aware = Properties::ActivityAwareClient();
   for (size_t z_order = first_z;
        z_order < std::min(first_z + size, layers.size()); ++z_order) {
-    pixops += layers[z_order]->GetPixOps();
+    uint32_t po = layers[z_order]->GetPixOps();
+    if (activity_aware &&
+        !layers[z_order]->ChangedWithin(std::chrono::milliseconds(250))) {
+      po /= 64;
+    }
+    pixops += po;
   }
   return pixops;
 }
