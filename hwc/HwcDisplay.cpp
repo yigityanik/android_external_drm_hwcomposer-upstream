@@ -451,6 +451,52 @@ auto HwcDisplay::AcceptValidatedComposition() -> void {
   }
 }
 
+bool HwcDisplay::SkipLateFrame(SharedFd &out_present_fence,
+                               std::vector<ReleaseFence> &out_release_fences) {
+  constexpr uint32_t kLateFramesBeforeSkip = 2;
+  constexpr uint32_t kMinFramesBetweenSkips = 6;
+
+  ++frames_since_skip_;
+  auto &state_manager = *GetPipe().atomic_state_manager;
+  if (is_virtual_ || !state_manager.IsLastFramePending()) {
+    late_frames_ = 0;
+    return false;
+  }
+  if (++late_frames_ < kLateFramesBeforeSkip ||
+      frames_since_skip_ < kMinFramesBetweenSkips) {
+    return false;
+  }
+  if (staged_mode_config_id_ || writeback_layer_ || hdr_metadata_ ||
+      hwc_ == nullptr) {
+    return false;
+  }
+  for (const auto &[_, layer] : layers_) {
+    if (layer.IsRotated()) {
+      return false;
+    }
+  }
+
+  auto fence = state_manager.SkipFrame();
+  if (!fence) {
+    return false;
+  }
+  ATRACE_NAME("SkipLateFrame");
+  late_frames_ = 0;
+  frames_since_skip_ = 0;
+
+  out_present_fence = fence;
+  for (auto &[id, layer] : layers_) {
+    if (!layer.TakePriorBufferSkipped() && layer.GetPriorBufferScanOutFlag()) {
+      out_release_fences.emplace_back(id, fence);
+    }
+    layer.OnFrameSkipped();
+  }
+  validated_composition_.reset();
+  last_presented_composition_.Reset();
+  hwc_->SendRefreshEventToClient(handle_);
+  return true;
+}
+
 auto HwcDisplay::PresentStagedComposition(
     std::optional<int64_t> desired_present_time, SharedFd &out_present_fence,
     std::vector<ReleaseFence> &out_release_fences) -> bool {
@@ -462,6 +508,10 @@ auto HwcDisplay::PresentStagedComposition(
 
   if (layers_.empty()) {
     ALOGV("No layers to present.");
+    return true;
+  }
+
+  if (SkipLateFrame(out_present_fence, out_release_fences)) {
     return true;
   }
 
@@ -570,7 +620,9 @@ auto HwcDisplay::PresentStagedComposition(
   vsync_worker_->AddLastPresentFence(out_present_fence);
 
   for (auto &l : layers_) {
-    if (l.second.GetPriorBufferScanOutFlag()) {
+    const bool prior_skipped = l.second.TakePriorBufferSkipped();
+    l.second.OnFrameCommitted();
+    if (!prior_skipped && l.second.GetPriorBufferScanOutFlag()) {
       out_release_fences.emplace_back(l.first, out_present_fence);
     }
   }

@@ -23,6 +23,8 @@
 #include <android-base/thread_annotations.h>
 #include <cutils/trace.h>
 #include <drm/drm_mode.h>
+#include <fcntl.h>
+#include <sys/ioctl.h>
 #include <sync/sync.h>
 #include <utils/Trace.h>
 
@@ -30,6 +32,7 @@
 #include <cassert>
 #include <cerrno>
 #include <cstdint>
+#include <cstring>
 #include <memory>
 #include <mutex>
 #include <tuple>
@@ -94,6 +97,64 @@ void DrmAtomicStateManager::WaitLastFrame() {
       CleanupPriorFrameResources();
     }
   }
+}
+
+bool DrmAtomicStateManager::IsLastFramePending() {
+  SharedFd present_fence;
+  {
+    const std::lock_guard lock(mutex_);
+    present_fence = last_present_fence_;
+  }
+  return present_fence && sync_wait(*present_fence, 0) != 0;
+}
+
+namespace {
+struct SwSyncCreateFence {
+  uint32_t value;
+  char name[32];
+  int32_t fence;
+};
+constexpr unsigned long kSwSyncCreateFence = _IOWR('W', 0, SwSyncCreateFence);
+constexpr unsigned long kSwSyncInc = _IOW('W', 1, uint32_t);
+}
+
+SharedFd DrmAtomicStateManager::SkipFrame() {
+  const std::lock_guard lock(mutex_);
+  if (!sw_sync_probed_) {
+    sw_sync_probed_ = true;
+    for (const char *path :
+         {"/dev/sw_sync", "/sys/kernel/debug/sync/sw_sync"}) {
+      const int fd = open(path, O_RDWR | O_CLOEXEC);
+      if (fd >= 0) {
+        sw_sync_fd_ = MakeSharedFd(fd);
+        break;
+      }
+    }
+    ALOGI("Late frames %s skipped", sw_sync_fd_ ? "can be" : "are never");
+  }
+  if (!sw_sync_fd_) {
+    return {};
+  }
+
+  SwSyncCreateFence data{};
+  data.value = skip_fences_ + 1;
+  strncpy(data.name, "hwc-skipped", sizeof(data.name) - 1);
+  if (ioctl(*sw_sync_fd_, kSwSyncCreateFence, &data) != 0) {
+    ALOGE("sw_sync: cannot create a fence: %i", errno);
+    return {};
+  }
+  ++skip_fences_;
+  skipped_after_frame_ = frames_staged_;
+  return MakeSharedFd(data.fence);
+}
+
+void DrmAtomicStateManager::SignalSkippedFrames() {
+  uint32_t count = skip_fences_ - skip_fences_signaled_;
+  if (count == 0 || frames_tracked_ <= skipped_after_frame_) {
+    return;
+  }
+  ioctl(*sw_sync_fd_, kSwSyncInc, &count);
+  skip_fences_signaled_ = skip_fences_;
 }
 
 void DrmAtomicStateManager::CheckDoubleSettingState(
@@ -632,6 +693,9 @@ AtomicCommitResult DrmAtomicStateManager::FinishPendingRequest(
     last_present_fence_ = {};
     frame_objects_ = {};
     frame_objects_.emplace(std::move(request->used_kms_objects));
+    ++frames_staged_;
+    frames_tracked_ = frames_staged_;
+    SignalSkippedFrames();
   }
   return result;
 }
@@ -703,6 +767,7 @@ void DrmAtomicStateManager::CleanupPriorFrameResources() {
   frames_tracked_++;
   frame_objects_.pop();
   last_present_fence_ = {};
+  SignalSkippedFrames();
 }
 
 bool DrmAtomicStateManager::IsActive() const {

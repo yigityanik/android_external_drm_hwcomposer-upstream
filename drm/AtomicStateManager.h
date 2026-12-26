@@ -90,6 +90,12 @@ class AtomicStateManager {
       AtomicCommitArgs &args) = 0;
   virtual bool IsActive() const = 0;
   virtual void WaitLastFrame() = 0;
+  virtual bool IsLastFramePending() {
+    return false;
+  }
+  virtual SharedFd SkipFrame() {
+    return {};
+  }
 };
 
 }  // namespace android::drm_hwcomposer

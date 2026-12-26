@@ -93,6 +93,16 @@ class HwcLayer {
     prior_buffer_scanout_flag_ = state;
   }
 
+  bool TakePriorBufferSkipped() {
+    return std::exchange(prior_buffer_skipped_, false);
+  }
+  void OnFrameCommitted() {
+    committed_buffer_gen_ = buffer_gen_;
+  }
+  void OnFrameSkipped() {
+    prior_buffer_skipped_ = buffer_gen_ != committed_buffer_gen_;
+  }
+
   uint32_t GetZOrder() const {
     return z_order_;
   }
@@ -165,6 +175,8 @@ class HwcLayer {
   std::optional<float> brightness_{};
 
   bool prior_buffer_scanout_flag_{};
+  bool prior_buffer_skipped_{};
+  uint64_t committed_buffer_gen_ = 0;
 
   ICompositorDisplay *const parent_;
 

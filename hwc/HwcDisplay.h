@@ -470,6 +470,10 @@ class HwcDisplay : public ICompositorDisplay {
   SharedFd writeback_complete_fence_;
 
   uint32_t frame_no_ = 0;
+  bool SkipLateFrame(SharedFd &out_present_fence,
+                     std::vector<ReleaseFence> &out_release_fences);
+  uint32_t late_frames_ = 0;
+  uint32_t frames_since_skip_ = 0;
   std::map<CompositionAttributes, CompositionStats> comp_stats_{};
 
   std::shared_ptr<FrontendDisplayBase> frontend_private_data_;

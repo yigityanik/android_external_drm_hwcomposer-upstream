@@ -102,6 +102,8 @@ class DrmAtomicStateManager : public AtomicStateManager {
       const AtomicCommitArgs &args, std::unique_ptr<AtomicRequest> request);
   bool IsActive() const override;
   void WaitLastFrame() override;
+  bool IsLastFramePending() override;
+  SharedFd SkipFrame() override;
 
   auto GetDevice() const {
     return pipe_->device;
@@ -162,6 +164,13 @@ class DrmAtomicStateManager : public AtomicStateManager {
   SharedFd last_present_fence_ GUARDED_BY(mutex_);
   int frames_staged_ GUARDED_BY(mutex_){};
   int frames_tracked_ GUARDED_BY(mutex_){};
+
+  void SignalSkippedFrames() REQUIRES(mutex_);
+  bool sw_sync_probed_ GUARDED_BY(mutex_){};
+  SharedFd sw_sync_fd_ GUARDED_BY(mutex_);
+  uint32_t skip_fences_ GUARDED_BY(mutex_){};
+  uint32_t skip_fences_signaled_ GUARDED_BY(mutex_){};
+  int skipped_after_frame_ GUARDED_BY(mutex_){};
 
   // Cached gamut mappings
   CscCache color_transform_map_;
