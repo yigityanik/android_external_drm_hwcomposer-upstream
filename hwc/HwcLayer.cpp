@@ -40,6 +40,7 @@ void HwcLayer::SetLayerProperties(const LayerProperties& layer_properties) {
     }
 
     has_buffer_set_ = true;
+    buffer_gen_++;
     layer_data_.bi = layer_properties.buffer->bi;
     layer_data_.fb = layer_properties.buffer->fb;
     layer_data_.acquire_fence = layer_properties.buffer->fence;

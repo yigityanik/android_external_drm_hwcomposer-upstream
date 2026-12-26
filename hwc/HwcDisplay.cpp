@@ -17,6 +17,7 @@
 #define ATRACE_TAG ATRACE_TAG_GRAPHICS
 
 #include "HwcDisplay.h"
+#include "MdpRotator.h"
 
 #include <cutils/trace.h>
 #include <drm/drm_mode.h>
@@ -384,6 +385,8 @@ auto HwcDisplay::ValidateStagedComposition() -> ValidateResult {
       flatcon_->NewFrame();
     }
   }
+
+  PrepareRotation();
 
   auto [composition,
         short_circuited] = pipeline_->planner->ValidateDisplay(this);
@@ -1627,6 +1630,50 @@ bool HwcDisplay::CtmByGpu() const {
 
 bool HwcDisplay::ForcedScalingWithGpu() const {
   return hwc_->GetResMan().ForcedScalingWithGpu();
+}
+
+void HwcDisplay::PrepareRotation() {
+  if (!rotator_probed_ && pipeline_ && pipeline_->device != nullptr) {
+    rotator_probed_ = true;
+    rotator_ = MdpRotator::Create(pipeline_->device->GetFd());
+  }
+
+  HwcLayer *best = nullptr;
+  int64_t best_area = 0;
+  for (auto &[id, layer] : layers_) {
+    layer.SetRotatedLayerData(std::nullopt);
+    if (!rotator_ || !layer.IsLayerUsableAsDevice() ||
+        layer.GetSfType() != CompositionType::kDevice) {
+      continue;
+    }
+    const auto &ld = layer.GetSourceLayerData();
+    if (!MdpRotator::CanRotate(ld)) {
+      continue;
+    }
+    int64_t area = 0;
+    if (ld.pi.display_frame.i_rect) {
+      area = int64_t(ld.pi.display_frame.i_rect->Width()) *
+             ld.pi.display_frame.i_rect->Height();
+    } else {
+      area = int64_t(GetSize().first) * GetSize().second;
+    }
+    if (area > best_area) {
+      best_area = area;
+      best = &layer;
+    }
+  }
+
+  if (pipeline_) {
+    pipeline_->max_planes = best != nullptr ? kPlanesWhileRotating : 0;
+  }
+  if (best == nullptr) {
+    return;
+  }
+
+  ATRACE_NAME("PrepareRotation");
+  best->SetRotatedLayerData(
+      rotator_->Rotate(best->GetSourceLayerData(),
+                       best->GetBufferGeneration()));
 }
 
 bool HwcDisplay::CanScanoutTransform(LayerTransform transform) const {

@@ -171,6 +171,10 @@ auto DrmDisplayPipeline::GetUsablePlanes() const -> UsablePlanes {
     }
   }
 
+  if (max_planes != 0 && planes.size() > max_planes) {
+    planes.resize(max_planes);
+  }
+
   return pair;
 }
 

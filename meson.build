@@ -35,6 +35,7 @@ src_common = files(
     'hwc/HwcDisplayConfigs.cpp',
     'hwc/HwcDisplay.cpp',
     'hwc/HwcLayer.cpp',
+    'hwc/MdpRotator.cpp',
     'stats/Stats.cpp',
     'stats/CompositionStatsAtomReporter.cpp',
     'stats/CountActiveDisplaysReporter.cpp',

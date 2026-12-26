@@ -119,6 +119,7 @@ filegroup {
         "hwc/HwcDisplay.cpp",
         "hwc/HwcDisplayConfigs.cpp",
         "hwc/HwcLayer.cpp",
+        "hwc/MdpRotator.cpp",
 
         "stats/Stats.cpp",
         "stats/StatsPoller.cpp",

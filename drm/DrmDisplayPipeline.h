@@ -96,6 +96,8 @@ struct DrmDisplayPipeline {
 
   auto GetUsablePlanes() const -> UsablePlanes;
 
+  size_t max_planes = 0;
+
   DrmConnector *FindWritebackConnectorForPipeline() const;
 
   ~DrmDisplayPipeline();

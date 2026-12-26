@@ -37,6 +37,7 @@
 #include "drm/drm_mode.h"
 #include "hwc/HwcDisplayConfigs.h"
 #include "hwc/HwcLayer.h"
+#include "hwc/MdpRotator.h"
 #include "utils/BacklightController.h"
 #include "utils/EdidWrapper.h"
 #include "utils/fd.h"
@@ -277,6 +278,7 @@ class HwcDisplay : public ICompositorDisplay {
 
   bool ForcedScalingWithGpu() const override;
   bool CanScanoutTransform(LayerTransform transform) const override;
+  void PrepareRotation();
 
   bool UseColorPipeline() const override {
     return use_color_pipeline_;
@@ -422,6 +424,9 @@ class HwcDisplay : public ICompositorDisplay {
   std::shared_ptr<DrmDisplayPipeline> pipeline_;
 
   std::unique_ptr<FlatteningController> flatcon_;
+  static constexpr size_t kPlanesWhileRotating = 3;
+  std::unique_ptr<MdpRotator> rotator_;
+  bool rotator_probed_ = false;
   std::unique_ptr<HdcpController> hdcpcon_;
 
   std::unique_ptr<VSyncWorker> vsync_worker_;

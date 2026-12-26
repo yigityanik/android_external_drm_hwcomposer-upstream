@@ -98,7 +98,23 @@ class HwcLayer {
   }
 
   const LayerData &GetLayerData() const {
+    return rotated_data_ ? *rotated_data_ : layer_data_;
+  }
+
+  const LayerData &GetSourceLayerData() const {
     return layer_data_;
+  }
+
+  uint64_t GetBufferGeneration() const {
+    return buffer_gen_;
+  }
+
+  void SetRotatedLayerData(std::optional<LayerData> data) {
+    rotated_data_ = std::move(data);
+  }
+
+  bool IsRotated() const {
+    return rotated_data_.has_value();
   }
 
   void SetLayerProperties(const LayerProperties &layer_properties);
@@ -131,6 +147,8 @@ class HwcLayer {
 
   uint32_t z_order_ = 0;
   LayerData layer_data_;
+  std::optional<LayerData> rotated_data_;
+  uint64_t buffer_gen_ = 0;
 
   /* The following buffer data can have 2 sources:
    * 1 - Mapper@4 metadata API
