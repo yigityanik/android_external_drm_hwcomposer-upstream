@@ -176,6 +176,12 @@ auto SysfsBacklightController::SetBrightness(std::optional<float> brightness)
         ALOGW("Failed to turn backlight off at %s (%d)", power_path.c_str(),
               errno);
       }
+      // The panel driver switches the backlight on by itself when the panel comes back. Stay dark
+      // until a brightness is set, or the frame from before the display went off flashes.
+      if (!file_intf_->WriteStringToFile("0", sysfs_path_ + "brightness")) {
+        ALOGW("Failed to set brightness to 0 at %s (%d)", sysfs_path_.c_str(),
+              errno);
+      }
     }
     return true;
   }
