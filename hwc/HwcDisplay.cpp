@@ -453,8 +453,8 @@ auto HwcDisplay::AcceptValidatedComposition() -> void {
 
 bool HwcDisplay::SkipLateFrame(SharedFd &out_present_fence,
                                std::vector<ReleaseFence> &out_release_fences) {
-  constexpr uint32_t kLateFramesBeforeSkip = 2;
-  constexpr uint32_t kMinFramesBetweenSkips = 6;
+  constexpr uint32_t kLateFramesBeforeSkip = 1;
+  constexpr uint32_t kMinFramesBetweenSkips = 3;
 
   ++frames_since_skip_;
   auto &state_manager = *GetPipe().atomic_state_manager;
